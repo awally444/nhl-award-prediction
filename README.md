@@ -1,0 +1,72 @@
+# NHL Award Prediction
+
+Predicting NHL award voting from player statistics. The current focus is the **Norris Trophy** (best defenseman), with the goal of predicting the 2022-23 winner from 2016-17 to 2021-22 voting history.
+
+## Question
+
+Which player statistics best explain voter support for an NHL award, and can a model trained on past seasons predict the next one?
+
+- **Response:** each player's share of the maximum possible voting points in a season (`prop_of_votes`)
+- **Predictors:** traditional box-score stats (goals, assists, +/-, time on ice, penalties), advanced metrics (Corsi, Fenwick, goals created, offensive point shares), and goalie/team context
+- **Question of interest:** do media votes track advanced metrics or traditional stats more closely?
+
+## Data
+
+Season data came from Hockey-Reference.com and NHL.com:
+
+- Player statistics (standard, advanced and miscellaneous) for each season from 2016-17 to 2022-23
+- Voting results for the Norris, Hart (MVP), Selke and Calder (rookie) trophies
+- All-Star team selections (collected but not yet modeled)
+
+The raw data is not included in this repository. Place the source files in a `data/` folder using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17Norris.csv`.
+
+## Pipeline
+
+| Step | Script | What it does |
+|---|---|---|
+| 1. Merge | `mergingData.py` | Joins the three stats files per season, adds each award's voting results, and stacks seasons into one table per award. Writes to `combinedData/`. |
+| 2. Clean | `cleanData.py` | Filters to eligible players (40+ games; defensemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. |
+| 3. Model | `projectAnalysis.R` | Exploratory analysis, a player-level train/test split, and model comparison (see below). Predicts the 2022-23 Norris ranking. |
+
+Run the scripts in order from the project root:
+
+```bash
+python mergingData.py
+python cleanData.py
+Rscript projectAnalysis.R   # or open in RStudio
+```
+
+## Models
+
+All models use the same train/test split (80/20, seed 42). Test mean squared error (MSE) on the proportion-of-votes response:
+
+| Model | Test MSE |
+|---|---|
+| Linear regression | 0.0058 |
+| LASSO regression | 0.0058 |
+| Beta regression | 0.0059 |
+| Decision tree | 0.0040 |
+| k-nearest neighbors (k = 4) | 0.0051 |
+| Random forest (mtry = 19) | 0.0036 |
+
+The random forest had the lowest test error. Its training error (0.00055) is much lower than its test error, so it overfits to some degree.
+
+## Key findings
+
+- Players who received votes had clearly higher goals, assists and goals created than players who received none.
+- Offensive statistics are highly correlated with each other (goals, assists, points, goals created), so several were removed to reduce multicollinearity.
+- Corsi and goals created were noticeably higher for players who received votes. Their added predictive value has not been formally tested.
+
+## Limitations
+
+- Only six seasons of voting data, and 2020-21 had a reduced voting panel (about 100 voters instead of 200+).
+- Player-seasons from the same player appear in both the training and test sets, so test error is likely optimistic.
+- The 2022-23 prediction is not yet compared with the actual result in this repository.
+
+## Tools
+
+Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet, betareg, rpart) for analysis and modeling.
+
+## Author
+
+Patrick Alex Wall · ISyE 7406 (DMSL) course project
