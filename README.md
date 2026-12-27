@@ -124,7 +124,7 @@ The model was trained on 2016-17 to 2021-22 and scored the 2022-23 season. The 2
 
 - Only six seasons of voting data, and 2020-21 had a reduced voting panel (about 100 voters instead of 200+).
 - Player-seasons from the same player appear in both the training and test sets, so test error is likely optimistic.
-- The 2022-23 prediction is not yet compared with the actual result in this repository.
+- The 2022-23 prediction is from the data retrieval date and not from full season stats
 
 ## Tools
 
@@ -167,4 +167,4 @@ Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet,
 
 ## Author
 
-Patrick Alex Wall 
+Alex Wall 
