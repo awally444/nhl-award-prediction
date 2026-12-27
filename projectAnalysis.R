@@ -32,18 +32,24 @@
 # PLS regression or PC Regression
 
 ## libraries
+library(MASS)  # loaded before tidyverse so dplyr::select is not masked
 library(tidyverse)
 require(gridExtra)
 library(stargazer)
+library(VGAM)  # logitlink
+library(rpart.plot)  # prp
 
-## set working directory
-setwd("/Users/alexwall/Documents/OMSA_Local/ISYE_7406/Project")
+## run from the project root so the relative data paths resolve
+
+## all plots go to one PDF so no Rplots.pdf is created
+dir.create("outputs", showWarnings = FALSE)
+pdf("outputs/norris_plots.pdf")
 
 ## import data
-norris <-  read.csv(file="combinedData/cleaned_norris.csv" )
+norris <-  read.csv(file="data/clean/cleaned_norris.csv" )
 # will only predict for norris for now and most likely this project
-# mvp <- read.csv(file="combinedData/cleaned_MVP.csv", sep=",", header=TRUE)
-# selke <- read.csv(file="combinedData/cleaned_selke.csv")
+# mvp <- read.csv(file="data/clean/cleaned_MVP.csv", sep=",", header=TRUE)
+# selke <- read.csv(file="data/clean/cleaned_selke.csv")
 
 #####################################
 ## LETS RUN THROUGH NORRIS FIRST -- maybe thats it??
@@ -221,7 +227,6 @@ grid.arrange(plt1,plt2,plt3,plt4)
 
 
 # correlation matrix for predictors -c(PTS,SH,SH.1)
-graphics.off()
 cor_matrix = round(cor(train),2)
 corrplot::corrplot(cor_matrix, tl.cex=0.6)
 
@@ -248,7 +253,6 @@ plot(train[,plots1])
 ### REGRESSION
 library(car)
 library(regclass)  #vif?
-library(MASS)
 
 # regression with all predictors -- NEED TO DO MORE HERE
 ## -- NEED TO DO MORE HERE
@@ -291,7 +295,6 @@ plot(modlm)
 ### LASSO regression
 library(glmnet)
 cvfit <- cv.glmnet(as.matrix(train[,-38]), train[,38]) # 10 fold cross-validation to determine hyper-parameter
-graphics.off()
 plot(cvfit) # cv curve
 cvfit$lambda.min    # 0.0004740253
 
@@ -326,8 +329,6 @@ ggplot(train_logit, aes(x=A, y= prop_of_votes_logit)) +
   geom_point()
 ggplot(test, aes(x=A, y= prop_of_votes)) +
   geom_point()
-ggplot(test_logit, aes(x=A, y= prop_of_votes_logit)) +
-  geom_point()
 
 # logit regression model
 logit_model <- lm(prop_of_votes_logit ~ ., data= train_logit)  
@@ -350,6 +351,8 @@ test_logit <- test %>%
   mutate(prop_of_votes = ifelse(prop_of_votes==0, prop_of_votes + eps, prop_of_votes)) %>%
   mutate(prop_of_votes_logit = logitlink(prop_of_votes)) %>%
   select(-c(prop_of_votes))
+ggplot(test_logit, aes(x=A, y= prop_of_votes_logit)) +
+  geom_point()
 predict_logit <- predict(logit_model, test_logit[,-38])
 mean((predict_logit - test_logit[,38])^2)   # 0.89305
 
@@ -454,7 +457,7 @@ mean((knn.pred - test_knn[,38])^2)    # 0.00512
 
 ## Predict Norris trophy winner
 ## import data and make adjustments needed
-norris_2223 <-  read.csv(file="combinedData/cleaned_22_23Norris.csv" )
+norris_2223 <-  read.csv(file="data/clean/cleaned_22_23Norris.csv" )
 norris_2223_ref <- norris_2223 %>% dplyr::select(Player)
 norris_2223 <- norris_2223 %>% dplyr::select(-c(Player,PTS,SH,SH.1))
 
@@ -463,4 +466,9 @@ predict_norris <- cbind(norris_2223_ref,predict_norris, norris_2223)
 predict_norris <- predict_norris %>% arrange(desc(predict_norris))
 predict_norris[1:10,c("Player","predict_norris")]
 
+write.csv(predict_norris[, c("Player", "predict_norris")],
+          "outputs/norris_2022_23_predictions.csv", row.names = FALSE)
+
           
+
+dev.off()

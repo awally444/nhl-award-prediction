@@ -1,8 +1,18 @@
-# ignore data folder
+# ignore data and outputs folder
 data/
+outputs/
 
 # to-do list for project
 TODO.md
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+renv/library/
+
+# macOS
+.DS_STORE
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

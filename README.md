@@ -18,21 +18,38 @@ Season data came from Hockey-Reference.com and NHL.com:
 - Voting results for the Norris, Hart (MVP), Selke and Calder (rookie) trophies
 - All-Star team selections (collected but not yet modeled)
 
-The raw data is not included in this repository. Place the source files in a `data/` folder using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17Norris.csv`.
+The raw data is not included in this repository. Place the source files in `data/raw/` using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17norris.csv`. The scripts write to `data/merged/` and `data/clean/`.
 
 ## Pipeline
 
 | Step | Script | What it does |
 |---|---|---|
-| 1. Merge | `mergingData.py` | Joins the three stats files per season, adds each award's voting results, and stacks seasons into one table per award. Writes to `combinedData/`. |
-| 2. Clean | `cleanData.py` | Filters to eligible players (40+ games; defensemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. |
+| 1. Merge | `merging_data.py` | Joins the three stats files per season, adds each award's voting results, and stacks seasons into one table per award. Reads `data/raw/`, writes `data/merged/`. |
+| 2. Clean | `clean_data.py` | Filters to eligible players (40+ games; defensemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. Reads `data/merged/`, writes `data/clean/`. |
 | 3. Model | `projectAnalysis.R` | Exploratory analysis, a player-level train/test split, and model comparison (see below). Predicts the 2022-23 Norris ranking. |
+
+### Setup
+
+Python (3.9 or newer):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+R (4.x):
+
+```bash
+Rscript install_r_packages.R
+```
 
 Run the scripts in order from the project root:
 
 ```bash
-python mergingData.py
-python cleanData.py
+python merging_data.py
+python clean_data.py
+python write_metadata.py    # records source, row counts, hashes and fetch dates in data/metadata.json
 Rscript projectAnalysis.R   # or open in RStudio
 ```
 
@@ -69,4 +86,4 @@ Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet,
 
 ## Author
 
-Patrick Alex Wall · ISyE 7406 (DMSL) course project
+Patrick Alex Wall 

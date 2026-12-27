@@ -3,8 +3,8 @@ Script to merge statistics (stats, advstats, misc)
 from years 16_17 to 22_23 into one file per award
 (MVP, norris, rookie, selke)
 
-Input:  data/<year><name>.csv   e.g. data/16_17stats.csv, data/16_17MVP.csv
-Output: combinedData/<award>.csv and combinedData/22_23combined.csv
+Input:  data/raw/<year><name>.csv    e.g. data/raw/16_17stats.csv, data/raw/16_17MVP.csv
+Output: data/merged/<award>.csv and data/merged/22_23combined.csv
 """
 
 #%%
@@ -12,8 +12,8 @@ import os
 import pandas as pd
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-OUT_DIR = os.path.join(BASE_DIR, "combinedData")
+DATA_DIR = os.path.join(BASE_DIR, "data", "raw")
+OUT_DIR = os.path.join(BASE_DIR, "data", "merged")
 
 years = ['16_17', '17_18', '18_19', '19_20', '20_21', '21_22', '22_23']
 names = ['stats', 'advstats', 'miscstats']

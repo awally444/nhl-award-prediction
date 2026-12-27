@@ -1,6 +1,4 @@
 """
-Patrick Alex Wall
-
 Script to clean merged csv files for each award
 
 *.csv files for each award has statistics and voting history
@@ -16,7 +14,8 @@ import pandas as pd
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "combinedData")
+IN_DIR = os.path.join(BASE_DIR, "data", "merged")
+OUT_DIR = os.path.join(BASE_DIR, "data", "clean")
 
 # longer version with description of each predictor name
 preds2names =  {
@@ -111,8 +110,9 @@ def name2idMap(df):
 def cleanNorris(df, cols2drop):
     mask = (df["Pos"] == "D") & (df["GP"] >= 40) # Keep only defenceman and played more than 40 games
     df_new = df[mask].reset_index(drop=True)  
-    df_new = df_new.drop(columns= cols2drop)  # drop columns
+    df_new = df_new.drop(columns=cols2drop, errors="ignore")  # drop columns
     df_new = df_new.drop(columns=["Pos"]) # position not needed
+    df_new = df_new.drop(columns=["FOW", "FOL", "FO%"], errors="ignore")  # faceoffs not used for defensemen
     return df_new
 
 def cleanMVP(df, cols2drop):
@@ -120,7 +120,7 @@ def cleanMVP(df, cols2drop):
     df_new = df[mask].reset_index(drop=True)
     # Analysis in R -- import as Factor and this is not needed
     # df_new = encode_and_bind(df_new, "Pos")  # create dummy variables for position
-    df_new = df_new.drop(columns=cols2drop)
+    df_new = df_new.drop(columns=cols2drop, errors="ignore")
     df_new = df_new.drop(columns= ["FO%"])  # already have wins and losses
     return df_new
 
@@ -129,43 +129,48 @@ def cleanSelke(df, cols2drop):
     df_new = df[mask].reset_index(drop=True)
     # Analysis in R -- import as Factor and this is not needed
     # df = encode_and_bind(df, "Pos")  # create dummy variables for position - LW, C, RW
-    df_new = df_new.drop(columns=cols2drop)
+    df_new = df_new.drop(columns=cols2drop, errors="ignore")
     df_new = df_new.drop(columns= ["FO%"])  # already have wins and losses
     return df_new
 #%%
 # Do we use name2idMap? Analysis is done in R, so it is currently unused.
 #%%
 award_files = ["norris.csv", "MVP.csv", "selke.csv", "rookie.csv"]  # filenames to clean data
+unused_cols = ["Rk", "Att.", "Made", "Miss", "Pct.", "GPS", "W", "L", "T/O", "GAA", "SV%"]  # not used in the analysis
 cols2drop = ["Tm", "S%", "CF%", "FF%", "oiSH%", "oiSV%", "Thru%", "GC.1", "G.1", "A.1", "PTS.1", "GC.2",\
-    "TOI/60", "TOI(EV)", "ATOI", "dZS%", "key"
+    "TOI/60", "TOI(EV)", "ATOI", "dZS%", "key",
+    *unused_cols
 ]
 
 # award file -> (cleaning function, columns dropped from the 22_23 file, output suffix)
 # rookie.csv is not in this table: it only gets the year move and NA fill (pending decision)
 award_cleaners = {
-    "norris.csv": (cleanNorris, ["year", "Att.", "FO%", "FOL", "FOW"], "Norris"),
-    "MVP.csv": (cleanMVP, ["year", "Att."], "MVP"),
-    "selke.csv": (cleanSelke, ["year", "Att."], "Selke"),
+    "norris.csv": (cleanNorris, ["year"], "Norris"),
+    "MVP.csv": (cleanMVP, ["year"], "MVP"),
+    "selke.csv": (cleanSelke, ["year"], "Selke"),
 }
 
 def main():
-    df22_23 = pd.read_csv(os.path.join(DATA_DIR, "22_23combined.csv"))
+    df22_23 = pd.read_csv(os.path.join(IN_DIR, "22_23combined.csv"))
 
     for filename in award_files:
-        df = pd.read_csv(os.path.join(DATA_DIR, filename))
+        df = pd.read_csv(os.path.join(IN_DIR, filename))
 
         if filename in award_cleaners:
             clean, extra_drop, suffix = award_cleaners[filename]
             df = clean(df, cols2drop)
             # clean the current season the same way so it matches the training data
             df22_23_clean = clean(df22_23, cols2drop).drop(columns=extra_drop)
-            df22_23_clean.to_csv(os.path.join(DATA_DIR, "cleaned_22_23" + suffix + ".csv"), index=False)
+            df22_23_clean.to_csv(os.path.join(OUT_DIR, "cleaned_22_23" + suffix + ".csv"), index=False)
+
+        if filename not in award_cleaners:
+            df = df.drop(columns=unused_cols, errors="ignore")
 
         cols2move = df.pop("year")  # move year to the front of the dataframe
         df.insert(1, "year", cols2move)
         df.fillna(0, inplace=True)   # fill in NA's with 0 == 0 votes
 
-        df.to_csv(os.path.join(DATA_DIR, "cleaned_" + filename), index=False)
+        df.to_csv(os.path.join(OUT_DIR, "cleaned_" + filename), index=False)
 
 #%%
 if __name__ == "__main__":
