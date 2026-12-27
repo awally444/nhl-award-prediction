@@ -10,6 +10,14 @@ Which player statistics best explain voter support for an NHL award, and can a m
 - **Predictors:** traditional box-score stats (goals, assists, +/-, time on ice, penalties), advanced metrics (Corsi, Fenwick, goals created, offensive point shares), and goalie/team context
 - **Question of interest:** do media votes track advanced metrics or traditional stats more closely?
 
+## Status
+
+Work in progress.
+
+- **Runs today:** `merging_data.py` and `clean_data.py` build the cleaned data. `projectAnalysis.R` runs the model comparison and produces the 2022-23 Norris ranking. `make_prediction_table.py` builds the table below.
+- **Fragile:** the R model refers to columns by position (for example `train[,38]` for the response). Any change to the cleaned columns can break it. Switching those references to column names is the next R fix.
+- **Planned:** a Python rewrite of the analysis, so the whole pipeline runs in one language and reproduces end to end. The current R version is tagged `v0-r-analysis`.
+
 ## Data
 
 Season data came from Hockey-Reference.com and NHL.com:
@@ -19,6 +27,33 @@ Season data came from Hockey-Reference.com and NHL.com:
 - All-Star team selections (collected but not yet modeled)
 
 The raw data is not included in this repository. Place the source files in `data/raw/` using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17norris.csv`. The scripts write to `data/merged/` and `data/clean/`.
+
+The raw data was downloaded on 2023-02-09. The predictions provided are based on the statistics at that point in the season.
+
+### Where the files come from
+
+Files marked "not in repo" are git-ignored, so you need to add them yourself.
+
+| File | Location | Source | Created by |
+|---|---|---|---|
+| Season stats and award votes, 2016-17 to 2022-23 | `data/raw/` (not in repo) | Hockey-Reference.com, downloaded by hand | Manual download |
+| Official 2022-23 Norris voting results | `data/final_voting_2022_23_norris.csv` (not in repo) | Norris voting table, copied by hand | Manual copy |
+| Merged season tables | `data/merged/` (not in repo) | Above | `merging_data.py` |
+| Cleaned model inputs | `data/clean/` (not in repo) | Above | `clean_data.py` |
+| File dates and hashes | `data/metadata.json` (not in repo) | Above | `write_metadata.py` |
+| 2022-23 Norris predictions | `outputs/norris_2022_23_predictions.csv` | Model | `projectAnalysis.R` |
+| Norris plots | `outputs/norris_plots.pdf` | Model | `projectAnalysis.R` |
+| Prediction table and summary | `outputs/norris_2022_23_table.md` and this README | Above | `make_prediction_table.py` |
+
+### Reproducing the results
+
+Run these from the project root, after the setup steps below:
+
+1. Put the raw files in `data/raw/`.
+2. Put the official voting results in `data/final_voting_2022_23_norris.csv`.
+3. Build the cleaned data: `python merging_data.py`, then `python clean_data.py`, then `python write_metadata.py`.
+4. Run the model: `Rscript projectAnalysis.R`.
+5. Build the table: `python make_prediction_table.py`.
 
 ## Pipeline
 
@@ -74,6 +109,17 @@ The random forest had the lowest test error. Its training error (0.00055) is muc
 - Offensive statistics are highly correlated with each other (goals, assists, points, goals created), so several were removed to reduce multicollinearity.
 - Corsi and goals created were noticeably higher for players who received votes. Their added predictive value has not been formally tested.
 
+## 2022-23 Norris: model vs. official voting
+
+The model was trained on 2016-17 to 2021-22 and scored the 2022-23 season. The 2022-23 input is a partial-season snapshot (no player has more than 65 of 82 games), so this is a rough check, not a final test.
+
+<!-- summary:start -->
+- All 19 players who received votes appear in the model output.
+- Top model pick correct: yes (Erik Karlsson; official winner Erik Karlsson).
+- Rank correlation with the official order across the 19 voted players: 0.69 (Spearman).
+- Overlap with the official top-k: 1 of 3, 2 of 5, 7 of 10.
+<!-- summary:end -->
+
 ## Limitations
 
 - Only six seasons of voting data, and 2020-21 had a reduced voting panel (about 100 voters instead of 200+).
@@ -83,6 +129,41 @@ The random forest had the lowest test error. Its training error (0.00055) is muc
 ## Tools
 
 Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet, betareg, rpart) for analysis and modeling.
+
+## Predictions
+
+<!-- table:start -->
+| Model rank | Player | Predicted vote share | Official place | Official vote share |
+| --- | --- | --- | --- | --- |
+| 1 | Erik Karlsson | 0.2907 | 1 | 0.8087 |
+| 2 | Rasmus Dahlin | 0.2629 | 8 | 0.1337 |
+| 3 | Dougie Hamilton | 0.2324 | 6 | 0.1378 |
+| 4 | Quinn Hughes | 0.2172 | 9 | 0.0515 |
+| 5 | Josh Morrissey | 0.1963 | 5 | 0.1719 |
+| 6 | Adam Fox | 0.1913 | 2 | 0.5740 |
+| 7 | Tyson Barrie | 0.1792 | - | - |
+| 8 | Roman Josi | 0.1186 | - | - |
+| 9 | Brent Burns | 0.0641 | 10 | 0.0209 |
+| 10 | Calen Addison | 0.0459 | - | - |
+| 11 | Cale Makar | 0.0455 | 3 | 0.2821 |
+| 12 | Morgan Rielly | 0.0408 | - | - |
+| 13 | Vince Dunn | 0.0391 | 11 | 0.0158 |
+| 14 | Miro Heiskanen | 0.0380 | 7 | 0.1372 |
+| 15 | Charlie McAvoy | 0.0254 | 18 | 0.0005 |
+| 16 | Drew Doughty | 0.0192 | 18 | 0.0005 |
+| 17 | Hampus Lindholm | 0.0184 | 4 | 0.2464 |
+| 18 | Brandon Montour | 0.0178 | 12 | 0.0046 |
+| 19 | Evan Bouchard | 0.0151 | - | - |
+| 20 | MacKenzie Weegar | 0.0118 | - | - |
+| 21 | Shea Theodore | 0.0107 | - | - |
+| 22 | Jared Spurgeon | 0.0072 | 13 | 0.0046 |
+| 23 | Mikhail Sergachev | 0.0057 | 16 | 0.0020 |
+| 24 | Rasmus Andersson | 0.0044 | - | - |
+| 25 | Juuso Valimaki | 0.0033 | - | - |
+| 28 | Jaccob Slavin | 0.0025 | 17 | 0.0015 |
+| 35 | Devon Toews | 0.0016 | 14 | 0.0036 |
+| 45 | Victor Hedman | 0.0003 | 15 | 0.0026 |
+<!-- table:end -->
 
 ## Author
 
