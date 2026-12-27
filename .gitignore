@@ -3,7 +3,7 @@ data/
 outputs/
 
 # functions to generate MD
-make_prediction_table.py
+#make_prediction_table.py
 
 # to-do list for project
 TODO.md
