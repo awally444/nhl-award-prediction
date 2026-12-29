@@ -1,3 +1,6 @@
+##################################
+## NHL AWARD PREDICTION PROJECT ##
+##################################
 
 ## PQ: Predicting the NHL Awards for the 22-23 season
 ## SQs: Determine the most important predictors in determining an NHL award.
@@ -11,10 +14,10 @@
 ##  Hart (MVP), Calder (Rookie), Selke (Best defensive fwd), All-star teams).
 
 ## Data for each player was combined for each season (3 stats csv files) and 
-##  their votes for these awards (Selke, Norris, MVP) (so far) were added which
+##  their votes for these awards (Selke, Norris, MVP) were added which
 ## created 3 csv files for each season. The award file with stats for each player
-## were concatanated together creating 3 csv files (Selke, Norris, MVP) and data
-## was imputted (missing votes = 0) and some columns removed. Data pre-processing
+## were concatenated together creating 3 csv files (Selke, Norris, MVP) and data
+## was imputed (missing votes = 0) and some columns removed. Data pre-processing
 ## was done in Python.
 
 ## Potential response variable
@@ -28,7 +31,7 @@
 # gonna do number 1 as the response - proportion of total vote points because of 20_21
 # there were only 100 voters
 ## ii) linear regression, LASSO (variable selection), Ridge, Decision Tree, Random Forest,
-## GAM - spline fitting, kernel, LOESS for each predictor -- will prob skip this
+## GAM - spline fitting, kernel, LOESS for each predictor
 # PLS regression or PC Regression
 
 ## libraries
@@ -41,26 +44,28 @@ library(rpart.plot)  # prp
 
 ## run from the project root so the relative data paths resolve
 
-## all plots go to one PDF so no Rplots.pdf is created
+## all plots go to one PDF
 dir.create("outputs", showWarnings = FALSE)
 pdf("outputs/norris_plots.pdf")
 
+############################################
+##            1. NORRIS                   ##
+##            2. SELKE                    ##
+##            3. HART                     ##
+############################################
+
 ## import data
 norris <-  read.csv(file="data/clean/cleaned_norris.csv" )
-# will only predict for norris for now and most likely this project
 # mvp <- read.csv(file="data/clean/cleaned_MVP.csv", sep=",", header=TRUE)
 # selke <- read.csv(file="data/clean/cleaned_selke.csv")
-
-#####################################
-## LETS RUN THROUGH NORRIS FIRST -- maybe thats it??
-######################################
 
 # convert year to factor variable
 col2factor <-  c("year")
 norris <- norris %>% mutate_at(col2factor, as.factor)
 
-########################
-# Creating the response#
+###########################
+##  Response Variable    ##
+###########################
 
 #aggregate the data by year and count the total number of voting points
 # use percentage for 20_21 to get on same scale as the rest
@@ -87,7 +92,9 @@ norris %>%
 ## voting points are different for every year -- hard to determine error rates if
 ## we re-calculate all years based on average?
 
-# lets use response as proportion of maximum number of points (points earned / (# of votes * 10 pts (for 1st place)) (Voting shares)
+# Response: vote share = Hockey-Reference Vote% (points earned as % of
+# maximum possible) rescaled to 0-1. Normalizes for voter-panel size
+# changing across seasons.
 norris <- norris %>%
   mutate(prop_of_votes = Vote./100)
 
@@ -103,10 +110,25 @@ norris_response <- dplyr::select(norris,-c(Place, Votes, Vote., X1st, X2nd, X3rd
 #   mutate(proportion_of_votes = Votes/vote_pts_available) %>%  
 #   select(-c(Place, Votes, vote_pts_available, Vote., X1st, X2nd, X3rd, X4th, X5th))
 
+##########################################
+## SPLIT INTO TRAINING AND TESTING DATA ##
+##########################################
 
-## SPLIT in TRAINING and TESTING DATA
-# do we randomly select among all years?
-# or do we take specific year as the test data?
+# Training uses full-season stats; 2022-23 input is a Feb snapshot.
+# Rate stats transfer, counting stats read low, biasing predictions down
+
+# 80/20 random split of pooled 2016-17 to 2021-22 player-seasons, used to compare models. 
+# rows are not independent -- the same player's other seasons, and other players
+# from the same season in training while a season of his is in test. Test MSEs are
+# optimistic as estimates of future-season performance.
+
+# Alternative option: train on past seasons only
+# and predict the next (forward-chaining), so every test season is
+# strictly future. Player overlap across seasons is not leakage
+# in that setup -- at prediction time the players and their history are
+# known. 
+# The 2022-23 result already works this way: that season was never in training.
+
 n  <- dim(norris_response)[1]   # 1132 by 43
 seed <- 42
 set.seed(seed)
@@ -132,14 +154,14 @@ train <- train %>% dplyr::select(-c(Player, year))  #drop these columns from the
 ref_test <- test %>% dplyr::select(Player, year)
 test <- test %>% dplyr::select(-c(Player, year))
 
-###########
-## EDA\
-###########
+############################################
+##                EDA                     ##
+############################################
+
 dim(train)  # 906 by 41
 summary(train)
 
-## Histogram of response and predictors based on receieving votes for Norris
-####
+## Histogram of response and predictors based on receiving votes for Norris
 
 #create a histogram with sqrt y-axis to better see the distribution
 ggplot(train, aes(x=prop_of_votes))+
@@ -155,7 +177,7 @@ pred_hist_data <- train %>%
   select(G, A, PP.1, PIM, CF, CA, GC, OPS, prop_of_votes) %>%
   mutate(has_votes = as.factor(as.numeric(prop_of_votes > 0)))
 
-#caluclate the means of each group
+#calculate the means of each group
 dummy <- pred_hist_data %>%
   group_by(has_votes) %>%
   summarize_all(mean)
@@ -194,15 +216,9 @@ dens_OPS <- ggplot(pred_hist_data, aes(x=OPS, color=has_votes))  +
   theme(legend.position="none")
 
 
-#plot the histograms
+# plot the histograms
 grid.arrange(dens_G, dens_A, dens_PP.1, dens_PIM, ncol=2, nrow=2)
 grid.arrange(dens_CF, dens_CA, dens_GC, dens_OPS, ncol=2, nrow=2)
-
-# players who have votes clearly have more goals, and assists. Large proportion
-# of dman play significant minutes of toi throughout the year (TOI) is total and isn't
-# per game.
-# Total Corsi For and Corsi Against are also slightly higher for dman who received votes
-# Goals created (GC) is significantly higher for players who have votes.
 
 # scatter plots
 pred_scatter_data <- train %>% 
@@ -222,10 +238,6 @@ plt4 <- ggplot(pred_scatter_data, aes(x=OPS, y= prop_of_votes))  +
   geom_smooth(method=lm) #add linear trend line
 grid.arrange(plt1,plt2,plt3,plt4)
 
-
-
-
-
 # correlation matrix for predictors -c(PTS,SH,SH.1)
 cor_matrix = round(cor(train),2)
 corrplot::corrplot(cor_matrix, tl.cex=0.6)
@@ -235,28 +247,38 @@ cor_matrix[abs(cor_matrix) < 0.8 | cor_matrix ==1 ] <- ""
 cor_matrix <- as.data.frame(cor_matrix)
 cor_matrix <- mutate_all(cor_matrix, function(x) as.numeric(as.character(x)))
 
+### EDA observations:
+#
+# players who have votes clearly have more goals, and assists. Large proportion
+# of dman have significant toi throughout the year -- (TOI) is total and isn't
+# per game.
+# Total Corsi For and Corsi Against are also slightly higher for dman who received votes
+# Goals created (GC) is significantly higher for players who have votes.
 # high correlations between offensive statistical categories such as G, A, pts, GC, etc.
 # a lot of predictors have similar offensive statistics
-
-# potentially
-# Drop Fenwick categories -- similar statistic as Corsi
-# Drop Pts -- aggregate of G + A
-# dropCols <- c("FF", "FA", "PTS")
-
+# look at dropping some of these predictors to reduce multicollinearity and improve model performance:
+#   Drop Fenwick categories -- similar statistic as Corsi
+#   Drop Pts -- aggregate of G + A
+#   dropCols <- c("FF", "FA", "PTS")
 
 plots1 <- c(1:10,41)
 # scatter plots of predictors
 plot(train[,plots1])
 
-## MODELS
+############################################
+##             MODELS                     ##
+############################################
 
-### REGRESSION
+### 0. BASELINE MODEL
+# baseline model: predict the mean of the response for all players
+mean(train$prop_of_votes)  #0.034
+mean((test$prop_of_votes - mean(train$prop_of_votes))^2)  #0.00579
+
+### 1. REGRESSION
 library(car)
 library(regclass)  #vif?
 
-# regression with all predictors -- NEED TO DO MORE HERE
-## -- NEED TO DO MORE HERE
-##-- NEED TO DO MORE HERE
+# regression with all predictors
 modlm <- lm(prop_of_votes ~. , data= train)
 summary(modlm)
 
@@ -292,7 +314,7 @@ par(mfrow = c(2, 2))
 plot(modlm)
 # stargazer(summary(modlm))
 
-### LASSO regression
+### 2. LASSO REGRESSION
 library(glmnet)
 cvfit <- cv.glmnet(as.matrix(train[,-38]), train[,38]) # 10 fold cross-validation to determine hyper-parameter
 plot(cvfit) # cv curve
@@ -330,7 +352,7 @@ ggplot(train_logit, aes(x=A, y= prop_of_votes_logit)) +
 ggplot(test, aes(x=A, y= prop_of_votes)) +
   geom_point()
 
-# logit regression model
+### 3. LOGIT REGRESSION
 logit_model <- lm(prop_of_votes_logit ~ ., data= train_logit)  
 summary(logit_model)
 summary(logit_model)$r.squared
@@ -356,10 +378,7 @@ ggplot(test_logit, aes(x=A, y= prop_of_votes_logit)) +
 predict_logit <- predict(logit_model, test_logit[,-38])
 mean((predict_logit - test_logit[,38])^2)   # 0.89305
 
-# LASSO on logit transformed regression?
-
-# beta regression
-### CROSS VALIDATION??? -- what are the model parameters??
+### 4. BETA REGRESSION
 library(betareg)
 eps = 0.001 # might need to make sure >0  add epsilon
 train_beta <- train %>% 
@@ -382,7 +401,7 @@ mean((predict_beta - test_beta[,38])^2)  #0.005922
 
 
 ## NON-PARAMETRIC
-# random forest
+### 5. RANDOM FOREST
 library(randomForest) 
 library(caret)
 
@@ -410,7 +429,7 @@ sse <- sum((predict - train[,38])^2)
 sst <- sum((train[,38] - mean(train[,38]))^2)
 rsq <- 1 - (sse/ sst)   # this doesn't match up with Rsquared above..
 
-# decision tree  -- not sure if this will be used
+### 6. DECISION TREE
 library(rpart)  # decision tree
 fit <- rpart(prop_of_votes~., data=train, method="anova")
 opt <- which.min(fit$cptable[, "xerror"]); 
@@ -432,7 +451,7 @@ mse <- mean((pred_tr - train[,38])^2)
 sst <- sum((train[,38] - mean(train[,38]))^2)
 rsq <- 1 - ((n*mse)/ sst)
 
-# KNN
+# 7. KNN REGRESSION
 library(caret)
 # 5-fold cross validation to tune hyper-parameters k
 set.seed(seed)
@@ -452,10 +471,11 @@ mean((pred_tr - train_knn[,38])^2)   #0.0971
 knn.pred <- predict(knn.model, test_knn[,-38])
 mean((knn.pred - test_knn[,38])^2)    # 0.00512
 
+############################################
+##            PREDICTION                  ##
+############################################
 
-
-
-## Predict Norris trophy winner
+## Predict Norris trophy winner using RF model and 2022-23 data (Feb snapshot)
 ## import data and make adjustments needed
 norris_2223 <-  read.csv(file="data/clean/cleaned_22_23Norris.csv" )
 norris_2223_ref <- norris_2223 %>% dplyr::select(Player)
@@ -469,6 +489,5 @@ predict_norris[1:10,c("Player","predict_norris")]
 write.csv(predict_norris[, c("Player", "predict_norris")],
           "outputs/norris_2022_23_predictions.csv", row.names = FALSE)
 
-          
-
+        
 dev.off()
