@@ -92,7 +92,7 @@ All models use the same train/test split (80/20, seed 42). Test mean squared err
 
 | Model | Test MSE |
 |---|---|
-| Baseline (Predict training mean) | 0.0058 |
+| Baseline (predict training mean) | 0.0058 |
 | Linear regression | 0.0058 |
 | LASSO regression | 0.0058 |
 | Beta regression | 0.0059 |
@@ -100,7 +100,7 @@ All models use the same train/test split (80/20, seed 42). Test mean squared err
 | k-nearest neighbors (k = 4) | 0.0051 |
 | Random forest (mtry = 19) | 0.0036 |
 
-The linear models barely improve on the naive baseline in MSE; the random forest's test MSE is roughly 38% below it
+The linear models barely improve on the naive baseline in MSE; the random forest's test MSE is roughly 38% below it.
 The random forest had the lowest test error. Its training error (0.00055) is much lower than its test error, so it overfits to some degree.
 
 ## Key findings
@@ -120,11 +120,13 @@ The model was trained on 2016-17 to 2021-22 and scored the 2022-23 season. The 2
 - Overlap with the official top-k: 1 of 3, 2 of 5, 7 of 10.
 <!-- summary:end -->
 
+Spearman correlation is an agreement on ordering and ignores the size of voting shares, where a 1 would be identical order.
+
 ## Limitations
 
 - Only six seasons of voting data, and 2020-21 had a reduced voting panel (about 100 voters instead of 200+).
 - Player-seasons from the same player appear in both the training and test sets, so test error is likely optimistic.
-- The 2022-23 prediction is from the data retrieval date and not from full season stats
+- The 2022-23 prediction is from the data retrieval date (Feb, 2023) and not from full season stats. The Random Forest was trained on full seasons. Counting Stats such as G, A, PTS read low relative to training, biasing predicted vote shares downward. The ranking is the meaningful output, not the actual voting share. Training on per-game data could help with this issue.
 
 ## Tools
 
@@ -164,6 +166,8 @@ Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet,
 | 35 | Devon Toews | 0.0016 | 14 | 0.0036 |
 | 45 | Victor Hedman | 0.0003 | 15 | 0.0026 |
 <!-- table:end -->
+
+The model ranks better than it calibrates. Has Karlsson at 0.29 vs actual 0.81. Award voting is winner-take-most, so actual shares are far more concentrated than a regression style prediction. 
 
 ## Author
 
