@@ -1,6 +1,8 @@
 # NHL Award Prediction
 
-Predicting NHL award voting from player statistics. The current focus is the **Norris Trophy** (best defenseman), with the goal of predicting the 2022-23 winner from 2016-17 to 2021-22 voting history.
+A completed historical study of NHL award voting: how well do player statistics explain voter support, and can a model trained on past seasons predict the next award winners? The case study presented is the **Norris Trophy** (best defenceman). The models are trained on 2016/17 to 2021/22 season data and tested on the held-out 2022/23 season. The models predict the voting share for each player based on several predictors. The players are presented in ordered voting share, with the highest voting share predicted to win the award. 
+
+The models were trained with data fetched from Hockey-Reference.com and NHL.com dated on 2023-02-09, with predictions based on data from this date.
 
 ## Question
 
@@ -10,13 +12,10 @@ Which player statistics best explain voter support for an NHL award, and can a m
 - **Predictors:** traditional box-score stats (goals, assists, +/-, time on ice, penalties), advanced metrics (Corsi, Fenwick, goals created, offensive point shares), and goalie/team context
 - **Question of interest:** do media votes track advanced metrics or traditional stats more closely?
 
-## Status
+## Status -- Complete
 
-Work in progress.
+Historical study of Norris Trophy voting, 2016-17 to 2022-23; not maintained as a current-season predictor. `merging_data.py` and `clean_data.py` build the cleaned data. `projectAnalysis.R` runs the model comparison and produces the 2022-23 Norris ranking. `make_prediction_table.py` builds the table below. The R analysis is a lightly tidied script built in 2023, kept as the record of the analysis; the Python pipeline carries the data-preparation code.
 
-- **Runs today:** `merging_data.py` and `clean_data.py` build the cleaned data. `projectAnalysis.R` runs the model comparison and produces the 2022-23 Norris ranking. `make_prediction_table.py` builds the table below.
-- **Fragile:** the R model refers to columns by position (for example `train[,38]` for the response). Any change to the cleaned columns can break it. Switching those references to column names is the next R fix.
-- **Planned:** a Python rewrite of the analysis, so the whole pipeline runs in one language and reproduces end to end. The current R version is tagged `v0-r-analysis`.
 
 ## Data
 
@@ -24,11 +23,10 @@ Season data came from Hockey-Reference.com and NHL.com:
 
 - Player statistics (standard, advanced and miscellaneous) for each season from 2016-17 to 2022-23
 - Voting results for the Norris, Hart (MVP), Selke and Calder (rookie) trophies
-- All-Star team selections (collected but not yet modeled)
+- All-Star team selections (collected but not modeled)
 
-The raw data is not included in this repository. Place the source files in `data/raw/` using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17norris.csv`. The scripts write to `data/merged/` and `data/clean/`.
+The raw data is not included in this repository. The raw files are not redistributed here but the tables below state exactly where each file came from and the naming format the scripts expect, so the dataset can be re-built from the original. Place the source files in `data/raw/` using the naming format `<season><type>.csv`, for example `16_17stats.csv` or `16_17norris.csv`. The scripts write to `data/merged/` and `data/clean/`.
 
-The raw data was downloaded on 2023-02-09. The predictions provided are based on the statistics at that point in the season.
 
 ### Where the files come from
 
@@ -60,7 +58,7 @@ Run these from the project root, after the setup steps below:
 | Step | Script | What it does |
 |---|---|---|
 | 1. Merge | `merging_data.py` | Joins the three stats files per season, adds each award's voting results, and stacks seasons into one table per award. Reads `data/raw/`, writes `data/merged/`. |
-| 2. Clean | `clean_data.py` | Filters to eligible players (40+ games; defensemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. Reads `data/merged/`, writes `data/clean/`. |
+| 2. Clean | `clean_data.py` | Filters to eligible players (40+ games; defencemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. Reads `data/merged/`, writes `data/clean/`. |
 | 3. Model | `projectAnalysis.R` | Exploratory analysis, a player-level train/test split, and model comparison (see below). Predicts the 2022-23 Norris ranking. |
 
 ### Setup
@@ -94,6 +92,7 @@ All models use the same train/test split (80/20, seed 42). Test mean squared err
 
 | Model | Test MSE |
 |---|---|
+| Baseline (Predict training mean) | 0.0058 |
 | Linear regression | 0.0058 |
 | LASSO regression | 0.0058 |
 | Beta regression | 0.0059 |
@@ -101,6 +100,7 @@ All models use the same train/test split (80/20, seed 42). Test mean squared err
 | k-nearest neighbors (k = 4) | 0.0051 |
 | Random forest (mtry = 19) | 0.0036 |
 
+The linear models barely improve on the naive baseline in MSE; the random forest's test MSE is roughly 38% below it
 The random forest had the lowest test error. Its training error (0.00055) is much lower than its test error, so it overfits to some degree.
 
 ## Key findings
