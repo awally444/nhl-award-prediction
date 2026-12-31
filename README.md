@@ -2,7 +2,43 @@
 
 A completed historical study of NHL award voting: how well do player statistics explain voter support, and can a model trained on past seasons predict the next award winners? The case study presented is the **Norris Trophy** (best defenceman). The models are trained on 2016/17 to 2021/22 season data and tested on the held-out 2022/23 season. The models predict the voting share for each player based on several predictors. The players are presented in ordered voting share, with the highest voting share predicted to win the award. 
 
-The models were trained with data fetched from Hockey-Reference.com and NHL.com dated on 2023-02-09, with predictions based on data from this date.
+The models were trained with data fetched from Hockey-Reference.com and NHL.com dated on 2023-02-09, with predictions based on data from this date. Random forest beat the baseline by ~38% on held-out MSE, correctly picked the 2022-23 winner.
+
+## Key Results
+
+- Players who received votes had clearly higher goals, assists and goals created than players who received none.
+- Offensive statistics are highly correlated with each other (goals, assists, points, goals created), so several were removed to reduce multicollinearity.
+- Corsi and goals created were noticeably higher for players who received votes. Their added predictive value has not been formally tested.
+
+### Models
+
+All models use the same train/test split (80/20, seed 42). Test mean squared error (MSE) on the proportion-of-votes response:
+
+| Model | Test MSE |
+|---|---|
+| Baseline (predict training mean) | 0.0058 |
+| Linear regression | 0.0058 |
+| LASSO regression | 0.0058 |
+| Beta regression | 0.0059 |
+| Decision tree | 0.0040 |
+| k-nearest neighbors (k = 4) | 0.0051 |
+| Random forest (mtry = 19) | 0.0036 |
+
+The linear models barely improve on the naive baseline in MSE; the random forest's test MSE is roughly 38% below it.
+The random forest had the lowest test error. Its training error (0.00055) is much lower than its test error, so it overfits to some degree.
+
+### 2022-23 Norris: model vs. official voting
+
+The model was trained on 2016-17 to 2021-22 and scored the 2022-23 season. The 2022-23 input is a partial-season snapshot (no player has more than 65 of 82 games), so this is a rough check, not a final test.
+
+<!-- summary:start -->
+- All 19 players who received votes appear in the model output.
+- Top model pick correct: yes (Erik Karlsson; official winner Erik Karlsson).
+- Rank correlation with the official order across the 19 voted players: 0.69 (Spearman).
+- Overlap with the official top-k: 1 of 3, 2 of 5, 7 of 10.
+<!-- summary:end -->
+
+Spearman correlation is an agreement on ordering and ignores the size of voting shares, where a 1 would be identical order.
 
 ## Question
 
@@ -43,17 +79,8 @@ Files marked "not in repo" are git-ignored, so you need to add them yourself.
 | Norris plots | `outputs/norris_plots.pdf` | Model | `projectAnalysis.R` |
 | Prediction table and summary | `outputs/norris_2022_23_table.md` and this README | Above | `make_prediction_table.py` |
 
-### Reproducing the results
 
-Run these from the project root, after the setup steps below:
-
-1. Put the raw files in `data/raw/`.
-2. Put the official voting results in `data/final_voting_2022_23_norris.csv`.
-3. Build the cleaned data: `python merging_data.py`, then `python clean_data.py`, then `python write_metadata.py`.
-4. Run the model: `Rscript projectAnalysis.R`.
-5. Build the table: `python make_prediction_table.py`.
-
-## Pipeline
+## Pipeline & reproducing
 
 | Step | Script | What it does |
 |---|---|---|
@@ -61,66 +88,27 @@ Run these from the project root, after the setup steps below:
 | 2. Clean | `clean_data.py` | Filters to eligible players (40+ games; defencemen only for the Norris), drops redundant and sparse columns, moves `year` to the front and fills missing votes with 0. Also cleans the 2022-23 season the same way for prediction. Reads `data/merged/`, writes `data/clean/`. |
 | 3. Model | `projectAnalysis.R` | Exploratory analysis, a player-level train/test split, and model comparison (see below). Predicts the 2022-23 Norris ranking. |
 
+
 ### Setup
 
-Python (3.9 or newer):
+Python 3.9+ and R 4.x:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-R (4.x):
-
-```bash
 Rscript install_r_packages.R
 ```
 
-Run the scripts in order from the project root:
+Put the raw files in `data/raw/`. Put the official voting results in `data/final_voting_2022_23_norris.csv`. Run the scripts in order from the project root:
 
 ```bash
 python merging_data.py
 python clean_data.py
 python write_metadata.py    # records source, row counts, hashes and fetch dates in data/metadata.json
 Rscript projectAnalysis.R   # or open in RStudio
+python make_prediction_table.py
 ```
-
-## Models
-
-All models use the same train/test split (80/20, seed 42). Test mean squared error (MSE) on the proportion-of-votes response:
-
-| Model | Test MSE |
-|---|---|
-| Baseline (predict training mean) | 0.0058 |
-| Linear regression | 0.0058 |
-| LASSO regression | 0.0058 |
-| Beta regression | 0.0059 |
-| Decision tree | 0.0040 |
-| k-nearest neighbors (k = 4) | 0.0051 |
-| Random forest (mtry = 19) | 0.0036 |
-
-The linear models barely improve on the naive baseline in MSE; the random forest's test MSE is roughly 38% below it.
-The random forest had the lowest test error. Its training error (0.00055) is much lower than its test error, so it overfits to some degree.
-
-## Key findings
-
-- Players who received votes had clearly higher goals, assists and goals created than players who received none.
-- Offensive statistics are highly correlated with each other (goals, assists, points, goals created), so several were removed to reduce multicollinearity.
-- Corsi and goals created were noticeably higher for players who received votes. Their added predictive value has not been formally tested.
-
-## 2022-23 Norris: model vs. official voting
-
-The model was trained on 2016-17 to 2021-22 and scored the 2022-23 season. The 2022-23 input is a partial-season snapshot (no player has more than 65 of 82 games), so this is a rough check, not a final test.
-
-<!-- summary:start -->
-- All 19 players who received votes appear in the model output.
-- Top model pick correct: yes (Erik Karlsson; official winner Erik Karlsson).
-- Rank correlation with the official order across the 19 voted players: 0.69 (Spearman).
-- Overlap with the official top-k: 1 of 3, 2 of 5, 7 of 10.
-<!-- summary:end -->
-
-Spearman correlation is an agreement on ordering and ignores the size of voting shares, where a 1 would be identical order.
 
 ## Limitations
 
@@ -132,7 +120,14 @@ Spearman correlation is an agreement on ordering and ignores the size of voting 
 
 Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet, betareg, rpart) for analysis and modeling.
 
-## Predictions
+
+## Author
+
+Alex Wall 
+
+## Appendix
+
+### Predictions
 
 <!-- table:start -->
 | Model rank | Player | Predicted vote share | Official place | Official vote share |
@@ -168,7 +163,3 @@ Python (pandas) for data preparation. R (tidyverse, caret, randomForest, glmnet,
 <!-- table:end -->
 
 The model ranks better than it calibrates. Has Karlsson at 0.29 vs actual 0.81. Award voting is winner-take-most, so actual shares are far more concentrated than a regression style prediction. 
-
-## Author
-
-Alex Wall 
